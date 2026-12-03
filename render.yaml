@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: chaos-arena-2027-online
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: bash build-render.sh
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "22.x"
+      - key: HOST
+        value: "0.0.0.0"
