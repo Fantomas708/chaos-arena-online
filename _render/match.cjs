@@ -52,8 +52,12 @@ class Match{
   a.height+=(a.vy-gravity*dt/2)*dt;
   a.vy-=gravity*dt;
   if(a.jumpClimb&&a.height>=this.map.height){
+   const landing=W.jumpLanding(this.map,a);
    a.floor++;
+   a.x=landing.x;
+   a.z=landing.z;
    a.height-=this.map.height;
+   a.vy=Math.min(a.vy,Math.sqrt(2*W.JUMP_GRAVITY*.35));
    a.jumpClimb=false;
    a.portalAt=this.time+1.1;
    this.event('jumpUp',{actor:a.id,floor:a.floor});

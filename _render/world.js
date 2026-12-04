@@ -1,6 +1,6 @@
 /* Shared, deterministic Infinity map model. No DOM, no Node dependency. */
 (function(root,factory){const api=factory(typeof module==='object'&&module.exports?require('./campus-map.js'):root.NativeCampusMap);if(typeof module==='object'&&module.exports)module.exports=api;else root.InfinityWorld=api;})(globalThis,function(nativeMap){'use strict';
-const MAX_HP=8,MAX_MANA=100,VERSION=1,HEIGHT=6, RADIUS=.42, CELL=1.5, BOLT_SPEED=30, JUMP_GRAVITY=22, JUMP_FIRST=8.4*Math.SQRT2, JUMP_SECOND=10.5*Math.SQRT2, THEMES=['academy','quantum','space','garden'];
+const MAX_HP=8,MAX_MANA=100,VERSION=1,HEIGHT=6, RADIUS=.42, CELL=1.5, BOLT_SPEED=30, JUMP_GRAVITY=22, JUMP_FIRST=5.2, JUMP_SECOND=5.8, THEMES=['academy','quantum','space','garden'];
 const COLORS={academy:0x314d6c,quantum:0x51376c,space:0x394552,garden:0x36594d};
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const int=(n,a,b)=>Number.isInteger(n)&&n>=a&&n<=b;
@@ -65,19 +65,33 @@ function aimVector(yaw,pitch=0){const p=clamp(Number.isFinite(pitch)?pitch:0,-1.
 function rayBox3(o,d,box,max){let lo=0,hi=max;for(const [p,v,min,end] of [[o.x,d.x,box.x-box.w/2,box.x+box.w/2],[o.y,d.y,box.bottom??0,box.h],[o.z,d.z,box.z-box.d/2,box.z+box.d/2]]){if(Math.abs(v)<1e-9){if(p<min||p>end)return null;continue;}let a=(min-p)/v,b=(end-p)/v;if(a>b)[a,b]=[b,a];lo=Math.max(lo,a);hi=Math.min(hi,b);if(lo>hi)return null;}return lo;}
 function rayActor(o,d,a,r,h,max,minDistance=.1){const x=o.x-a.x,z=o.z-a.z,A=d.x*d.x+d.z*d.z,B=2*(x*d.x+z*d.z),C=x*x+z*z-r*r;let lo=minDistance,hi=max;if(A<1e-9){if(C>0)return null;}else{const discr=B*B-4*A*C;if(discr<0)return null;const q=Math.sqrt(discr);lo=Math.max(lo,(-B-q)/(2*A));hi=Math.min(hi,(-B+q)/(2*A));}const y=a.height||0;if(Math.abs(d.y)<1e-9){if(o.y<y||o.y>y+h)return null;}else{let b=(y-o.y)/d.y,c=(y+h-o.y)/d.y;if(b>c)[b,c]=[c,b];lo=Math.max(lo,b);hi=Math.min(hi,c);}return lo<=hi?lo:null;}
 function plasmaTrace(map,a,targets=[],boss=null,max=40,origin=null){const o=origin||{x:a.x,y:1.55+(a.height||0),z:a.z},d=aimVector(a.yaw,a.pitch);let distance=max,hit=null,kind='range';const level=map.floors[a.floor];if(d.y<-.0001){const t=-o.y/d.y;if(t>=0&&t<distance){distance=t;kind='surface';}}if(d.y>.0001){const t=(map.height-o.y)/d.y;if(t>=0&&t<distance){distance=t;kind='surface';}}const ex=o.x+d.x*distance,ez=o.z+d.z*distance,minX=Math.min(o.x,ex),maxX=Math.max(o.x,ex),minZ=Math.min(o.z,ez),maxZ=Math.max(o.z,ez);for(const list of [level.walls,level.covers])for(const b of list){if(b.x+b.w/2<minX||b.x-b.w/2>maxX||b.z+b.d/2<minZ||b.z-b.d/2>maxZ)continue;const t=rayBox3(o,d,b,distance);if(t!==null&&t<distance){distance=t;kind='surface';}}for(const b of targets){if(b.floor!==a.floor)continue;const t=rayActor(o,d,b,.72,2.15,distance,origin?0:.1);if(t!==null&&t<distance){distance=t;hit=b;kind='actor';}}if(boss&&a.floor===0){const t=rayActor(o,d,boss,1.15,3.8,distance,origin?0:.1);if(t!==null&&t<distance){distance=t;hit=boss;kind='baron';}}return {origin:o,end:{x:o.x+d.x*distance,y:o.y+d.y*distance,z:o.z+d.z*distance},hit,kind,distance};}
-function canJumpUp(map,a) {
- const upper = map.floors[a.floor+1];
- if(a.floor!==0||!upper)return false;
- return map.floors[0].portals.some(p=>p.to===1&&Math.hypot(a.x-p.x,a.z-p.z)<=4)
-  && !blocked(map,1,a.x,a.z);
+// The ordinary jump arc is independent of the assisted climb to a landing.
+function jumpLanding(map,a) {
+ if(a.floor!==0||!map.floors[1])return null;
+ const x=a.x,z=a.z;
+ if(map.floors[0].portals.some(p=>p.to===1&&Math.hypot(x-p.x,z-p.z)<=4)&&!blocked(map,1,x,z))return {x,z};
+ if(!map.native)return null;
+ const half=map.buildingWidth/2,depth=map.buildingDepth/2;
+ for(const b of map.floors[1].balconies){
+  const side=Math.abs(b.x)>half;
+  const outward=side?Math.sign(b.x)*x-half:Math.sign(b.z)*z-depth;
+  const across=side?Math.abs(z-b.z):Math.abs(x-b.x);
+  if(outward<0||outward>(side?b.w:b.d)+2||across>(side?b.d:b.w)/2-RADIUS)continue;
+  if(!blocked(map,1,x,z))return {x,z};
+  // Pull over the outer railing onto clear floor, keeping the player's lateral position.
+  const landing=side?{x:b.x,z}:{x,z:b.z};
+  if(!blocked(map,1,landing.x,landing.z))return landing;
+ }
+ return null;
 }
+function canJumpUp(map,a){return !!jumpLanding(map,a);}
 function jumpArc(map,height,climbing) {
  const gravity = climbing ? Math.max(JUMP_GRAVITY,map.height*3) : JUMP_GRAVITY;
- const velocity = climbing ? Math.sqrt(2*gravity*Math.max(1,map.height+1.25-height)) : JUMP_SECOND;
+ const velocity = climbing ? Math.sqrt(2*gravity*Math.max(1,map.height+.35-height)) : JUMP_SECOND;
  return {gravity,velocity};
 }
 function motionDelta(input,speed,dt){const {move=0,strafe=0,yaw=0}=input||{},len=Math.max(1,Math.hypot(move,strafe));return {x:(Math.sin(yaw)*move+Math.cos(yaw)*strafe)/len*speed*dt,z:(-Math.cos(yaw)*move+Math.sin(yaw)*strafe)/len*speed*dt};}
 // Predict at most 180 ms beyond a received authoritative snapshot; all movement
 // is clipped by the same map as the server, and stale state stops extrapolation.
 function predictMotion(map,a,input,speed,age){const p={floor:a.floor,x:a.x,z:a.z};if(!input||a.dropping||a.hp<=0||age>.3)return p;const d=motionDelta(input,speed,clamp(age+.045,0,.18));move(map,p,d.x,d.z);return a.jumpClimb&&!canJumpUp(map,p)?{floor:a.floor,x:a.x,z:a.z}:p;}
-return {MAX_HP,MAX_MANA,VERSION,HEIGHT,RADIUS,BOLT_SPEED,JUMP_GRAVITY,JUMP_FIRST,JUMP_SECOND,THEMES,COLORS,clamp,hash,rng,normalize,generate,validate,blocked,move,wallDistance,sight,DUST_RULES,dustAt,dustBlocks,nearest,grid,route,heading,describe,aimVector,plasmaTrace,canJumpUp,jumpArc,motionDelta,predictMotion};});
+return {MAX_HP,MAX_MANA,VERSION,HEIGHT,RADIUS,BOLT_SPEED,JUMP_GRAVITY,JUMP_FIRST,JUMP_SECOND,THEMES,COLORS,clamp,hash,rng,normalize,generate,validate,blocked,move,wallDistance,sight,DUST_RULES,dustAt,dustBlocks,nearest,grid,route,heading,describe,aimVector,plasmaTrace,jumpLanding,canJumpUp,jumpArc,motionDelta,predictMotion};});
