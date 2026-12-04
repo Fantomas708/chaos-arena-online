@@ -5,5 +5,5 @@ tar -xzf arena-source.tar.gz --exclude=render.yaml
 cp _render/server.cjs server/index.cjs
 cp _render/match.cjs server/match.cjs
 cp _render/{client,world,pro,view}.js online/
-cp _render/index.html online/index.html
+cp _render/{index.html,style.css} online/
 npm ci --ignore-scripts --no-audit --no-fund
