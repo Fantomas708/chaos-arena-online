@@ -115,10 +115,10 @@ body{background:linear-gradient(110deg,#061321d9 5%,#07132278 54%,#081622da 100%
     url('/online/lobby-campus.webp') center 44% / cover no-repeat;
 }
 #home .join-panel {
-  width: min(100%, 500px);
+  width: min(100%, 460px);
   margin-top: clamp(280px, 42svh, 550px);
-  padding: .75rem clamp(.75rem, 2vw, 1rem);
-  gap: .45rem;
+  padding: .65rem clamp(.7rem, 2vw, .9rem);
+  gap: .4rem;
   background: #0d1d2aee;
   border: 1px solid #7b9cae8c;
   border-radius: .65rem;
@@ -127,6 +127,7 @@ body{background:linear-gradient(110deg,#061321d9 5%,#07132278 54%,#081622da 100%
 }
 #home #entry-title {
   margin: 0;
+  text-align: center;
   line-height: 1.2;
   font-size: clamp(1.35rem, 3vw, 1.65rem);
   font-weight: 900;
@@ -137,16 +138,16 @@ body{background:linear-gradient(110deg,#061321d9 5%,#07132278 54%,#081622da 100%
 #home .entry-actions .primary {
   width: max-content;
   min-height: 44px;
-  padding: .5rem .75rem;
+  padding: .38rem .60rem;
   border-radius: .28rem;
   white-space: nowrap;
-  background: #71f0e9;
-  border-color: #bdfff9;
-  color: #05252c;
-  box-shadow: 0 5px 16px #36c1c33d;
+  background: #ffba45;
+  border-color: #ffdc86;
+  color: #10253b;
+  box-shadow: 0 4px 14px #ffad3540;
   font-weight: 850;
 }
-#home .entry-actions .primary:hover { background: #a0fff6; }
+#home .entry-actions .primary:hover { background: #ffd27d; }
 .entry-links { display: flex; align-items: baseline; gap: .4rem .85rem; flex-wrap: wrap; }
 .entry-links summary, #local-setup summary, .lobby-settings summary { cursor: pointer; font-weight: 650; color: #c7e7f0; }
 .entry-link { padding: 0; border: 0; background: transparent; color: #c7e7f0; text-decoration: underline; text-underline-offset: .2em; font-weight: 600; }
