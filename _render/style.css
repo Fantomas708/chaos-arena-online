@@ -115,36 +115,39 @@ body{background:linear-gradient(110deg,#061321d9 5%,#07132278 54%,#081622da 100%
     url('/online/lobby-campus.webp') center 44% / cover no-repeat;
 }
 #home .join-panel {
-  width: min(100%, 660px);
+  width: min(100%, 500px);
   margin-top: clamp(280px, 42svh, 550px);
-  padding: clamp(.9rem, 2vw, 1.4rem);
-  gap: .6rem;
+  padding: .75rem clamp(.75rem, 2vw, 1rem);
+  gap: .45rem;
   background: #0d1d2aee;
   border: 1px solid #7b9cae8c;
-  border-radius: .9rem;
+  border-radius: .65rem;
   box-shadow: 0 12px 32px #04122198;
   backdrop-filter: blur(12px);
 }
-#home h1 {
+#home #entry-title {
   margin: 0;
   line-height: 1.2;
-  font-size: clamp(1.35rem, 3vw, 1.8rem);
-  font-weight: 800;
-  color: #f0f8ff;
+  font-size: clamp(1.35rem, 3vw, 1.65rem);
+  font-weight: 900;
+  color: #ffda76;
 }
-.entry-actions { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: end; gap: .75rem; }
+.entry-actions { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: end; gap: .55rem; }
 .entry-actions label { margin: 0; }
 #home .entry-actions .primary {
-  min-height: 45px;
+  width: max-content;
+  min-height: 44px;
+  padding: .5rem .75rem;
+  border-radius: .28rem;
+  white-space: nowrap;
   background: #71f0e9;
   border-color: #bdfff9;
-  padding-inline: clamp(.85rem, 3vw, 2.35rem);
   color: #05252c;
   box-shadow: 0 5px 16px #36c1c33d;
   font-weight: 850;
 }
 #home .entry-actions .primary:hover { background: #a0fff6; }
-.entry-links { display: flex; align-items: baseline; gap: 1rem; flex-wrap: wrap; }
+.entry-links { display: flex; align-items: baseline; gap: .4rem .85rem; flex-wrap: wrap; }
 .entry-links summary, #local-setup summary, .lobby-settings summary { cursor: pointer; font-weight: 650; color: #c7e7f0; }
 .entry-link { padding: 0; border: 0; background: transparent; color: #c7e7f0; text-decoration: underline; text-underline-offset: .2em; font-weight: 600; }
 .entry-link:hover { background: transparent; color: #7ff6f0; }
@@ -175,6 +178,7 @@ body{background:linear-gradient(110deg,#061321d9 5%,#07132278 54%,#081622da 100%
   .room-map { grid-template-columns: 1fr; }
 }
 @media (max-width: 390px) {
-  .entry-actions { grid-template-columns: 1fr; gap: .55rem; }
+  .entry-actions { grid-template-columns: 1fr; gap: .45rem; }
+  #home .entry-actions .primary { justify-self: end; }
   #top #net { font-size: .7rem; padding-inline: .35rem; }
 }
