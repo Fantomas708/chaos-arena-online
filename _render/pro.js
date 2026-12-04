@@ -71,7 +71,19 @@ const profiles=Object.freeze({ultra:Object.freeze({cap:.70,scale:.58,min:.45,sha
 function quality(name,touch=false){return Object.hasOwn(profiles,name)?name:touch?'low':'medium';}
 function pixelRatio(name,dpr){const p=profiles[quality(name)];return Math.max(p.min,Math.min(p.cap,(Number(dpr)||1)*p.scale));}
 function nextRatio(name,dpr,current,fps){const p=profiles[quality(name)],max=pixelRatio(name,dpr);return clamp(current+(fps<35?-.12:fps>56?.08:0),Math.min(p.min,max),max);}
-function resolutionController(name,dpr,adaptive=false){let ratio=pixelRatio(name,dpr),low=0,changedAt=-Infinity;return {get ratio(){return ratio;},sample(fps,now,eligible=true){if(!adaptive||!eligible||!Number.isFinite(fps)){low=0;return ratio;}low=fps<27?low+1:0;if(low>=3&&now-changedAt>=12000){ratio=Math.max(profiles[quality(name)].min,+(ratio-.1).toFixed(2));low=0;changedAt=now;}return ratio;}};}
+function resolutionController(name,dpr,adaptive=false,frameCap=60){
+ const max=pixelRatio(name,dpr),min=profiles[quality(name)].min;
+ let ratio=max,slow=0,fast=0,changedAt=-Infinity;
+ return {get ratio(){return ratio;},sample(fps,now,eligible=true){
+  if(!adaptive||!eligible||!Number.isFinite(fps)){slow=fast=0;return ratio;}
+  slow=fps<27?slow+1:0;
+  fast=fps>=frameCap*.94?fast+1:0;
+  if(now-changedAt<12000)return ratio;
+  const next=slow>=3?Math.max(min,ratio-.1):fast>=6?Math.min(max,ratio+.05):ratio;
+  if(Math.abs(next-ratio)>.001){ratio=+next.toFixed(3);changedAt=now;slow=fast=0;}
+  return ratio;
+ }};
+}
 function airHeight(height,vy,age,gravity=22){const t=clamp(age,0,.18);return Math.max(0,height+vy*t-.5*gravity*t*t);}
 function animation({time=0,walk=0,move=0,sprint=0,reload=0,kick=0,landing=0,switching=0,lookX=0,lookY=0,air=0}={}){const dip=reload>0?Math.sin(Math.PI*clamp(1-reload/1.25,0,1)):0,run=clamp(sprint,0,1),m=clamp(move,0,1),swap=clamp(switching,0,1),land=clamp(landing,0,1);return {x:.265+Math.sin(walk*.5)*.016*m+lookX*.018,y:-.245+Math.cos(walk)*.015*m+Math.sin(time*2.1)*.003-.17*dip-.075*run-.07*land-.19*swap-.025*air,z:-1.18+kick*.09+.05*run+.055*dip,rx:.09+kick*.13-.32*dip-.17*run-.08*land+lookY*.045,ry:.16+.16*run+.17*dip+lookX*.055,rz:-.025+.26*dip+.14*run+.28*swap};}
 return {timeline,rewindSeconds,record,rewindTargets,profiles,quality,pixelRatio,nextRatio,resolutionController,airHeight,animation};});
