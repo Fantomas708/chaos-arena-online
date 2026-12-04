@@ -1,0 +1,5 @@
+exclude:
+  - arena-source.tar.gz
+  - build-render.sh
+  - render.yaml
+  - _render
