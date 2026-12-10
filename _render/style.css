@@ -203,3 +203,27 @@ body{background:linear-gradient(110deg,#061321d9 5%,#07132278 54%,#081622da 100%
   #lobby .player-row { flex-wrap: wrap; }
   #lobby .lobby-next button { width: 100%; }
 }
+
+
+/* Keep both 8-player teams visible together when the viewport has room. */
+#live-board-rows { min-width: 0; }
+#live-board .live-board-panel { padding-top: 0; }
+#live-board .live-board-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #0b192a;
+  padding-block: .65rem .45rem;
+  margin-bottom: .15rem;
+  border-bottom: 1px solid #ffffff22;
+}
+#live-board-close { min-height: 36px; }
+@media (min-width: 690px) {
+  #live-board-rows { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .6rem; }
+  #live-board-rows .live-row { grid-template-columns: minmax(70px,2.5fr) repeat(5,minmax(27px,1fr)); gap: 3px; padding: 4px 7px; }
+}
+@media (max-height: 460px) and (orientation: landscape) {
+  #live-board .live-team { margin-block: 4px; }
+  #live-board-rows .live-row { padding-block: 3px; }
+  #live-board .live-board-head h2 { font-size: 16px; }
+}

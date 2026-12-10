@@ -36,12 +36,56 @@ function walkableArea(map,f,x,z,r=RADIUS){if(!map.floors[f])return false;if(!map
 // Immutable per-match map geometry; studio edits regenerate the map. Rebuild
 // if a wall/cover list is replaced or resized. Keep large-radius callers on
 // the original exact scan. Broadphase changes candidates, never collision rules.
-const collisionCells=new WeakMap(),CELL_SIZE=6,INDEX_MARGIN=1;
-function collisionCandidates(level,x,z,r){if(r>INDEX_MARGIN||r<0||!Number.isFinite(r))return null;let index=collisionCells.get(level);const walls=level.walls,covers=level.covers;if(!index||index.walls!==walls||index.covers!==covers||index.wc!==walls.length||index.cc!==covers.length){const cells=new Map();for(const list of [walls,covers])for(const o of list){const x0=Math.floor((o.x-o.w/2-INDEX_MARGIN)/CELL_SIZE),x1=Math.floor((o.x+o.w/2+INDEX_MARGIN)/CELL_SIZE),z0=Math.floor((o.z-o.d/2-INDEX_MARGIN)/CELL_SIZE),z1=Math.floor((o.z+o.d/2+INDEX_MARGIN)/CELL_SIZE);for(let i=x0;i<=x1;i++)for(let j=z0;j<=z1;j++){const key=i+','+j;let a=cells.get(key);if(!a)cells.set(key,a=[]);a.push(o);}}index={walls,covers,wc:walls.length,cc:covers.length,cells};collisionCells.set(level,index);}return index.cells.get(Math.floor(x/CELL_SIZE)+','+Math.floor(z/CELL_SIZE))||[];}
+const collisionCells=new WeakMap(),CELL_SIZE=6,INDEX_MARGIN=1,NO_COLLIDERS=[];
+function collisionIndex(level){
+ const {walls,covers}=level;
+ let index=collisionCells.get(level);
+ if(index?.walls===walls&&index.covers===covers&&index.wc===walls.length&&index.cc===covers.length)return index;
+ const cells=new Map(),all=[...walls,...covers];
+ for(const o of all){
+  const x0=Math.floor((o.x-o.w/2-INDEX_MARGIN)/CELL_SIZE),x1=Math.floor((o.x+o.w/2+INDEX_MARGIN)/CELL_SIZE);
+  const z0=Math.floor((o.z-o.d/2-INDEX_MARGIN)/CELL_SIZE),z1=Math.floor((o.z+o.d/2+INDEX_MARGIN)/CELL_SIZE);
+  for(let x=x0;x<=x1;x++)for(let z=z0;z<=z1;z++){
+   const key=x+','+z;
+   let cell=cells.get(key);
+   if(!cell)cells.set(key,cell=[]);
+   cell.push(o);
+  }
+ }
+ index={walls,covers,wc:walls.length,cc:covers.length,cells,all};
+ collisionCells.set(level,index);
+ return index;
+}
+function collisionCandidates(level,x,z,r){
+ if(r>INDEX_MARGIN||r<0||!Number.isFinite(r))return null;
+ return collisionIndex(level).cells.get(Math.floor(x/CELL_SIZE)+','+Math.floor(z/CELL_SIZE))||NO_COLLIDERS;
+}
+function rayCandidates(level,minX,maxX,minZ,maxZ){
+ const index=collisionIndex(level);
+ const x=Math.floor(minX/CELL_SIZE),z=Math.floor(minZ/CELL_SIZE);
+ if(x===Math.floor(maxX/CELL_SIZE)&&z===Math.floor(maxZ/CELL_SIZE)){
+  return index.cells.get(x+','+z)||NO_COLLIDERS;
+ }
+ return index.all;
+}
 function blocked(map,f,x,z,r=RADIUS){const b=map.bounds;if(!Number.isFinite(x)||!Number.isFinite(z)||!map.floors[f]||!walkableArea(map,f,x,z,r)||!map.native&&f>0&&z-r<-(map.buildingDepth||map.depth)/2&&(!map.floors[f].balcony||Math.abs(x)>2.5-r||z-r<-(map.buildingDepth||map.depth)/2-4)||x-r<b.minX||x+r>b.maxX||z-r<b.minZ||z+r>b.maxZ)return true;const level=map.floors[f],candidates=collisionCandidates(level,x,z,r);if(candidates){for(const o of candidates)if(Math.abs(x-o.x)<o.w/2+r&&Math.abs(z-o.z)<o.d/2+r)return true;}else for(const list of [level.walls,level.covers])for(const o of list)if(Math.abs(x-o.x)<o.w/2+r&&Math.abs(z-o.z)<o.d/2+r)return true;return false;}
 function move(map,a,dx,dz){if(dx===0&&dz===0)return a;const steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.22));for(let i=0;i<steps;i++){const x=a.x+dx/steps,z=a.z+dz/steps;if(!blocked(map,a.floor,x,a.z))a.x=x;if(!blocked(map,a.floor,a.x,z))a.z=z;}return a;}
-function segmentBox(x,z,dx,dz,o){let lo=0,hi=1;for(const [p,d,min,max] of [[x,dx,o.x-o.w/2,o.x+o.w/2],[z,dz,o.z-o.d/2,o.z+o.d/2]]){if(Math.abs(d)<1e-9){if(p<min||p>max)return null;continue;}let a=(min-p)/d,b=(max-p)/d;if(a>b)[a,b]=[b,a];lo=Math.max(lo,a);hi=Math.min(hi,b);if(lo>hi)return null;}return lo;}
-function wallDistance(map,f,x,z,dx,dz,max){let result=max;const ex=x+dx*max,ez=z+dz*max,minX=Math.min(x,ex),maxX=Math.max(x,ex),minZ=Math.min(z,ez),maxZ=Math.max(z,ez);for(const list of [map.floors[f].walls,map.floors[f].covers])for(const o of list){if(o.x+o.w/2<minX||o.x-o.w/2>maxX||o.z+o.d/2<minZ||o.z-o.d/2>maxZ)continue;const t=segmentBox(x,z,dx*max,dz*max,o);if(t!==null)result=Math.min(result,t*max);}return result;}
+function segmentBox(x,z,dx,dz,o){
+ const ax=o.x-o.w/2,bx=o.x+o.w/2,az=o.z-o.d/2,bz=o.z+o.d/2;
+ let lo=0,hi=1;
+ if(Math.abs(dx)<1e-9){if(x<ax||x>bx)return null;}
+ else{
+  const a=(ax-x)/dx,b=(bx-x)/dx;
+  lo=Math.max(lo,Math.min(a,b));hi=Math.min(hi,Math.max(a,b));
+ }
+ if(Math.abs(dz)<1e-9){if(z<az||z>bz)return null;}
+ else{
+  const a=(az-z)/dz,b=(bz-z)/dz;
+  lo=Math.max(lo,Math.min(a,b));hi=Math.min(hi,Math.max(a,b));
+ }
+ return lo<=hi?lo:null;
+}
+function wallDistance(map,f,x,z,dx,dz,max){let result=max;const ex=x+dx*max,ez=z+dz*max,minX=Math.min(x,ex),maxX=Math.max(x,ex),minZ=Math.min(z,ez),maxZ=Math.max(z,ez);for(const o of rayCandidates(map.floors[f],minX,maxX,minZ,maxZ)){if(o.x+o.w/2<minX||o.x-o.w/2>maxX||o.z+o.d/2<minZ||o.z-o.d/2>maxZ)continue;const t=segmentBox(x,z,dx*max,dz*max,o);if(t!==null)result=Math.min(result,t*max);}return result;}
 function sight(map,a,b){const dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz);return a.floor===b.floor&&(d<.01||wallDistance(map,a.floor,a.x,a.z,dx/d,dz/d,d)>=d-.01);}
 const DUST_RULES=Object.freeze({flour:Object.freeze({duration:2.8,radius:5.5}),eraser:Object.freeze({duration:2.6,radius:4.5})});
 function dustAt(map,a,zones,time){let best=null,score=0;for(const c of zones||[]){if(c.floor!==a.floor||c.until<=time||Math.abs((a.height||0)+1.55-c.y)>3.2)continue;const d=Math.hypot(a.x-c.x,a.z-c.z);if(d>=c.radius||!sight(map,a,c))continue;const n=1-d/c.radius;if(n>score){score=n;best=c;}}return best?{zone:best,strength:score}:null;}
@@ -64,7 +108,7 @@ function describe(map,a){const f=map.floors[a.floor],inside=(r)=>r&&Math.abs(a.x
 function aimVector(yaw,pitch=0){const p=clamp(Number.isFinite(pitch)?pitch:0,-1.45,1.45),c=Math.cos(p);return {x:Math.sin(yaw)*c,y:Math.sin(p),z:-Math.cos(yaw)*c};}
 function rayBox3(o,d,box,max){let lo=0,hi=max;for(const [p,v,min,end] of [[o.x,d.x,box.x-box.w/2,box.x+box.w/2],[o.y,d.y,box.bottom??0,box.h],[o.z,d.z,box.z-box.d/2,box.z+box.d/2]]){if(Math.abs(v)<1e-9){if(p<min||p>end)return null;continue;}let a=(min-p)/v,b=(end-p)/v;if(a>b)[a,b]=[b,a];lo=Math.max(lo,a);hi=Math.min(hi,b);if(lo>hi)return null;}return lo;}
 function rayActor(o,d,a,r,h,max,minDistance=.1){const x=o.x-a.x,z=o.z-a.z,A=d.x*d.x+d.z*d.z,B=2*(x*d.x+z*d.z),C=x*x+z*z-r*r;let lo=minDistance,hi=max;if(A<1e-9){if(C>0)return null;}else{const discr=B*B-4*A*C;if(discr<0)return null;const q=Math.sqrt(discr);lo=Math.max(lo,(-B-q)/(2*A));hi=Math.min(hi,(-B+q)/(2*A));}const y=a.height||0;if(Math.abs(d.y)<1e-9){if(o.y<y||o.y>y+h)return null;}else{let b=(y-o.y)/d.y,c=(y+h-o.y)/d.y;if(b>c)[b,c]=[c,b];lo=Math.max(lo,b);hi=Math.min(hi,c);}return lo<=hi?lo:null;}
-function plasmaTrace(map,a,targets=[],boss=null,max=40,origin=null){const o=origin||{x:a.x,y:1.55+(a.height||0),z:a.z},d=aimVector(a.yaw,a.pitch);let distance=max,hit=null,kind='range';const level=map.floors[a.floor];if(d.y<-.0001){const t=-o.y/d.y;if(t>=0&&t<distance){distance=t;kind='surface';}}if(d.y>.0001){const t=(map.height-o.y)/d.y;if(t>=0&&t<distance){distance=t;kind='surface';}}const ex=o.x+d.x*distance,ez=o.z+d.z*distance,minX=Math.min(o.x,ex),maxX=Math.max(o.x,ex),minZ=Math.min(o.z,ez),maxZ=Math.max(o.z,ez);for(const list of [level.walls,level.covers])for(const b of list){if(b.x+b.w/2<minX||b.x-b.w/2>maxX||b.z+b.d/2<minZ||b.z-b.d/2>maxZ)continue;const t=rayBox3(o,d,b,distance);if(t!==null&&t<distance){distance=t;kind='surface';}}for(const b of targets){if(b.floor!==a.floor)continue;const t=rayActor(o,d,b,.72,2.15,distance,origin?0:.1);if(t!==null&&t<distance){distance=t;hit=b;kind='actor';}}if(boss&&a.floor===0){const t=rayActor(o,d,boss,1.15,3.8,distance,origin?0:.1);if(t!==null&&t<distance){distance=t;hit=boss;kind='baron';}}return {origin:o,end:{x:o.x+d.x*distance,y:o.y+d.y*distance,z:o.z+d.z*distance},hit,kind,distance};}
+function plasmaTrace(map,a,targets=[],boss=null,max=40,origin=null){const o=origin||{x:a.x,y:1.55+(a.height||0),z:a.z},d=aimVector(a.yaw,a.pitch);let distance=max,hit=null,kind='range';const level=map.floors[a.floor];if(d.y<-.0001){const t=-o.y/d.y;if(t>=0&&t<distance){distance=t;kind='surface';}}if(d.y>.0001){const t=(map.height-o.y)/d.y;if(t>=0&&t<distance){distance=t;kind='surface';}}const ex=o.x+d.x*distance,ez=o.z+d.z*distance,minX=Math.min(o.x,ex),maxX=Math.max(o.x,ex),minZ=Math.min(o.z,ez),maxZ=Math.max(o.z,ez);for(const b of rayCandidates(level,minX,maxX,minZ,maxZ)){if(b.x+b.w/2<minX||b.x-b.w/2>maxX||b.z+b.d/2<minZ||b.z-b.d/2>maxZ)continue;const t=rayBox3(o,d,b,distance);if(t!==null&&t<distance){distance=t;kind='surface';}}for(const b of targets){if(b.floor!==a.floor)continue;const t=rayActor(o,d,b,.72,2.15,distance,origin?0:.1);if(t!==null&&t<distance){distance=t;hit=b;kind='actor';}}if(boss&&a.floor===0){const t=rayActor(o,d,boss,1.15,3.8,distance,origin?0:.1);if(t!==null&&t<distance){distance=t;hit=boss;kind='baron';}}return {origin:o,end:{x:o.x+d.x*distance,y:o.y+d.y*distance,z:o.z+d.z*distance},hit,kind,distance};}
 // The ordinary jump arc is independent of the assisted climb to a landing.
 function jumpLanding(map,a) {
  if(a.floor!==0||!map.floors[1])return null;
