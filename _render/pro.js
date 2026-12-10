@@ -7,16 +7,17 @@ function blend(a,b,t){if(!compatible(a,b)||a.deaths!==b.deaths)return b;return {
 function timeline(){
  const frames=[];
  let lastArrival=null,jitter=0,played=-Infinity;
- let sampledAt,latest,lower,upper,weight;
+ let sampledAt,latest,lower,upper,weight,projection;
  const delay=()=>clamp(.115+jitter*2,.115,.20);
 
  function selectFrames(now){
   sampledAt=now;
   latest=frames.at(-1);
   if(!latest)return;
-  const desired=latest.time+clamp((now-lastArrival)/1000,0,.2)-delay();
+  const desired=latest.time+clamp((now-lastArrival)/1000,0,.5)-delay();
   const target=Math.max(played,Math.min(latest.time,desired));
   played=target;
+  projection=clamp(desired-latest.time,0,.085);
   lower=frames[0];
   upper=lower;
   if(target<=lower.time)return;
@@ -49,6 +50,18 @@ function timeline(){
    if(!latest)return null;
    const b=upper.actors.get(id);
    if(!b)return latest.actors.get(id)||null;
+   if(projection>0&&upper===latest&&frames.length>1){
+    const previous=frames.at(-2);
+    const a=previous.actors.get(id);
+    const interval=latest.time-previous.time;
+    if(interval<=.25&&compatible(a,b)&&a.deaths===b.deaths&&!b.dropping&&Math.abs(a.height-b.height)<.08){
+     const dx=b.x-a.x,dz=b.z-a.z;
+     const distance=Math.hypot(dx,dz);
+     const scale=distance>.001?Math.min(projection/interval,.80/distance):0;
+     if(scale)return {...b,projectedX:dx*scale,projectedZ:dz*scale};
+    }
+    return b;
+   }
    if(lower===upper)return b;
    const a=lower.actors.get(id);
    return a?blend(a,b,weight):b;

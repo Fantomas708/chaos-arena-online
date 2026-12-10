@@ -137,5 +137,5 @@ function jumpArc(map,height,climbing) {
 function motionDelta(input,speed,dt){const {move=0,strafe=0,yaw=0}=input||{},len=Math.max(1,Math.hypot(move,strafe));return {x:(Math.sin(yaw)*move+Math.cos(yaw)*strafe)/len*speed*dt,z:(-Math.cos(yaw)*move+Math.sin(yaw)*strafe)/len*speed*dt};}
 // Predict at most 180 ms beyond a received authoritative snapshot; all movement
 // is clipped by the same map as the server, and stale state stops extrapolation.
-function predictMotion(map,a,input,speed,age){const p={floor:a.floor,x:a.x,z:a.z};if(!input||a.dropping||a.hp<=0||age>.3)return p;const d=motionDelta(input,speed,clamp(age+.045,0,.18));move(map,p,d.x,d.z);return a.jumpClimb&&!canJumpUp(map,p)?{floor:a.floor,x:a.x,z:a.z}:p;}
+function predictMotion(map,a,input,speed,age){const p={floor:a.floor,x:a.x,z:a.z};if(!input||a.dropping||a.hp<=0)return p;const d=motionDelta(input,speed,clamp(age+.045,0,.18));move(map,p,d.x,d.z);return a.jumpClimb&&!canJumpUp(map,p)?{floor:a.floor,x:a.x,z:a.z}:p;}
 return {MAX_HP,MAX_MANA,VERSION,HEIGHT,RADIUS,BOLT_SPEED,JUMP_GRAVITY,JUMP_FIRST,JUMP_SECOND,THEMES,COLORS,clamp,hash,rng,normalize,generate,validate,blocked,move,wallDistance,sight,DUST_RULES,dustAt,dustBlocks,nearest,grid,route,heading,describe,aimVector,plasmaTrace,jumpLanding,canJumpUp,jumpArc,motionDelta,predictMotion};});
