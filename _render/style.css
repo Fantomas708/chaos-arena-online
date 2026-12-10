@@ -183,3 +183,23 @@ body{background:linear-gradient(110deg,#061321d9 5%,#07132278 54%,#081622da 100%
   #home .entry-actions .primary { justify-self: end; }
   #top #net { font-size: .7rem; padding-inline: .35rem; }
 }
+
+#lobby .teams { grid-template-columns: repeat(2,minmax(0,1fr)); }
+#lobby .teams [data-team] { margin: 0 0 .5rem; min-height: 44px; }
+#lobby .teams [data-team].chosen { opacity: 1; }
+#lobby .lobby-next {
+  grid-column: 1/-1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .6rem;
+}
+#lobby-next-status, #finish-next-status { color: #c7e7f0; margin: 0; }
+#lobby .lobby-next button, #finish .top-actions button { min-height: 44px; }
+#finish-next-status { margin-top: .8rem; }
+@media (max-width: 480px) {
+  #lobby .teams h2 { font-size: .95rem; }
+  #lobby .player-row { flex-wrap: wrap; }
+  #lobby .lobby-next button { width: 100%; }
+}
