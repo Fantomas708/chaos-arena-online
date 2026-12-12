@@ -3,6 +3,45 @@
  * answer bank, quiz, local bot, or combat logic is loaded in multiplayer. */
 (function(root){'use strict';
  const T=root.THREE;
+ // Bake contact shading once into the slab texture. No extra draw calls,
+ // collision objects or real-time shadow pass on integrated GPUs.
+ function shadeSlab(mat,id,boxes){
+  const tex=mat?.map;
+  if(!tex?.image||!root.document||!(tex.repeat.x>1))return;
+  const size=1024,span=tex.repeat.x*2,k=size/span;
+  const make=()=>{const c=document.createElement('canvas');c.width=c.height=size;return c;};
+  const slab=make(),ctx=slab.getContext('2d'),mask=make(),ink=mask.getContext('2d');
+  if(!ctx||!ink||!ctx.createPattern||!ctx.drawImage)return;
+  const tile=tex.image;
+  const pattern=ctx.createPattern(tile,'repeat');
+  if(!pattern)return;
+  ctx.save();
+  ctx.scale(2*k/tile.width,2*k/tile.height);
+  ctx.fillStyle=pattern;
+  ctx.fillRect(0,0,tex.repeat.x*tile.width,tex.repeat.y*tile.height);
+  ctx.restore();
+  const wash=ctx.createLinearGradient(0,0,size,size);
+  wash.addColorStop(0,'rgba(255,236,190,.18)');
+  wash.addColorStop(.48,'rgba(253,247,234,.03)');
+  wash.addColorStop(1,'rgba(64,111,156,.15)');
+  ctx.fillStyle=wash;ctx.fillRect(0,0,size,size);
+  ink.fillStyle='#132636';
+  for(const b of boxes){
+   if(b.floorId!==id||b.type!=='wall'||b.maxY-b.minY<1.8)continue;
+   ink.fillRect(size/2+b.minX*k-3,size/2+b.minZ*k-3,(b.maxX-b.minX)*k+6,(b.maxZ-b.minZ)*k+6);
+  }
+  ctx.globalAlpha=.56;
+  ctx.filter='blur(6px)';
+  ctx.drawImage(mask,0,0);
+  ctx.filter='none';
+  ctx.globalAlpha=1;
+  // A narrow inlaid line picks up the wayfinding colour of each storey.
+  ctx.strokeStyle=['#61949e','#7688b5','#b29162'][id]||'#61949e';
+  ctx.lineWidth=2;
+  const inset=k*.65;
+  ctx.strokeRect(inset,inset,size-inset*2,size-inset*2);
+  tex.image=slab;tex.repeat.set(1,1);tex.needsUpdate=true;
+ }
  // Online-only sports finish: use the original court meshes and positions.
  // World-sized texture UVs and a single batch of painted lines keep detail at
  // shallow viewing angles without extra lights or a texture download.
@@ -93,7 +132,7 @@
   const base=root.GameMapBuilder.buildMap(scene,cfg);scene.remove(noLight);
   // Preserve generated architecture and shared original textures. Add subtle
   // surface definition with baked texture shading; no extra meshes.
-  for(const f of B.FLOORS){const theme=root.GameMaterials.getFloorTheme(f.id);const wall=theme.wallMat;if(wall?.map){wall.roughness=.94;wall.metalness=0;wall.color.setHex(0x7c858c);wall.map.anisotropy=4;wall.map.needsUpdate=true;}theme.ceilingMat.color.setHex(0x596573);theme.ceilingMat.roughness=.95;theme.ledMat.emissiveIntensity=.26;root.OverdriveVisual?.finishTheme(theme,f.id);}
+  for(const f of B.FLOORS){const theme=root.GameMaterials.getFloorTheme(f.id);shadeSlab(theme.floorMat,f.id,base.colliders);const wall=theme.wallMat;if(wall?.map){wall.roughness=.94;wall.metalness=0;wall.color.setHex(0x7c858c);wall.map.anisotropy=4;wall.map.needsUpdate=true;}theme.ceilingMat.color.setHex(0x596573);theme.ceilingMat.roughness=.95;theme.ledMat.emissiveIntensity=.26;root.OverdriveVisual?.finishTheme(theme,f.id);}
 
   finishSports(root.FrontYardBuilder.build(scene));
   const colliders=base.colliders.slice(),decors=[],covers=[];

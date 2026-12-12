@@ -6,7 +6,7 @@ const pose=a=>({id:a.id,floor:a.floor,x:a.x,z:a.z,height:a.height||0,yaw:a.yaw||
 function blend(a,b,t){if(!compatible(a,b)||a.deaths!==b.deaths)return b;return {...b,x:mix(a.x,b.x,t),z:mix(a.z,b.z,t),height:mix(a.height,b.height,t),yaw:angle(a.yaw,b.yaw,t)};}
 function timeline(){
  const frames=[];
- let lastArrival=null,jitter=0,played=-Infinity;
+ let clock,clockAt,offset=null, lastArrival=null,jitter=0,played=-Infinity;
  let sampledAt,latest,lower,upper,weight,projection;
  const delay=()=>clamp(.115+jitter*2,.115,.20);
 
@@ -14,7 +14,14 @@ function timeline(){
   sampledAt=now;
   latest=frames.at(-1);
   if(!latest)return;
-  const desired=latest.time+clamp((now-lastArrival)/1000,0,.5)-delay();
+  // Slew the clock instead of applying the entire jitter-buffer adjustment
+  // in a single rendered frame. Re-anchor after a suspended tab.
+  const ideal=now/1000+offset-delay();
+  const dt=(now-clockAt)/1000;
+  if(!(dt>=0&&dt<.25)||Math.abs(ideal-clock)>.3)clock=ideal;
+  else clock+=dt+clamp(ideal-clock-dt,-dt*.12,dt*.12);
+  clockAt=now;
+  const desired=clock;
   const target=Math.max(played,Math.min(latest.time,desired));
   played=target;
   projection=clamp(desired-latest.time,0,.085);
@@ -38,6 +45,10 @@ function timeline(){
     const error=Math.abs((arrival-lastArrival)/1000-(time-old.time));
     jitter=mix(jitter,Math.min(error,.25),.15);
    }
+   // Avoid moving the playback clock by a full packet on bursty connections.
+   const measured=time-arrival/1000;
+   if(offset===null||Math.abs(measured-offset)>.45)offset=measured;
+   else offset+=clamp((measured-offset)*.15,-.008,.008);
    lastArrival=arrival;
    frames.push({time,actors:new Map(actors.map(a=>[a.id,pose(a)]))});
    if(frames.length>12)frames.shift();
@@ -70,7 +81,7 @@ function timeline(){
   get jitter(){return jitter;},
   reset(){
    frames.length=0;
-   lastArrival=null;
+   clock=clockAt=undefined;offset=lastArrival=null;
    jitter=0;
    played=-Infinity;
    sampledAt=latest=lower=upper=undefined;
@@ -80,7 +91,7 @@ function timeline(){
 function rewindSeconds(rtt){return Number.isFinite(rtt)&&rtt>=0?clamp(.115+rtt/2000,.115,.22):0;}
 function record(history,time,actors){history.push({time,actors:new Map(Array.from(actors,a=>[a.id,pose(a)]))});while(history.length>12||history.length>1&&time-history[0].time>.5)history.shift();}
 function rewindTargets(history,time,delay,targets){if(!delay||!history.length)return targets;const desired=time-clamp(delay,0,.22);let lo=history[0],hi=history.at(-1);for(let i=1;i<history.length;i++){if(history[i].time>=desired){lo=history[i-1];hi=history[i];break;}lo=history[i];}return targets.map(a=>{const p=lo.actors.get(a.id),q=hi.actors.get(a.id),current=pose(a);if(!compatible(p,q)||!compatible(q,current)||p.deaths!==a.deaths||q.deaths!==a.deaths||Math.hypot(p.x-a.x,p.z-a.z)>3.2)return a;const chain=history.filter(f=>f.time>=lo.time).map(f=>f.actors.get(a.id)).concat(current);if(chain.some((v,i)=>!v||i>0&&(!compatible(chain[i-1],v)||chain[i-1].deaths!==v.deaths)))return a;const v=blend(p,q,lo===hi?1:clamp((desired-lo.time)/(hi.time-lo.time),0,1));return {...a,x:v.x,z:v.z,height:v.height};});}
-const profiles=Object.freeze({ultra:Object.freeze({cap:.70,scale:.58,min:.45,shadow:0,shadowHz:0,exposure:.72,ambient:.58,sun:.82}),low:Object.freeze({cap:1,scale:.8,min:.55,shadow:0,shadowHz:0,exposure:.72,ambient:.58,sun:.82}),medium:Object.freeze({cap:1.35,scale:1,min:.65,shadow:0,shadowHz:0,exposure:.76,ambient:.56,sun:.90}),high:Object.freeze({cap:1.75,scale:1,min:.8,shadow:1024,shadowHz:8,exposure:.79,ambient:.48,sun:1.02})});
+const profiles=Object.freeze({ultra:Object.freeze({cap:.70,scale:.58,min:.45,shadow:0,shadowHz:0,exposure:.72,ambient:.58,sun:.82}),low:Object.freeze({cap:1,scale:.8,min:.55,shadow:0,shadowHz:0,exposure:.72,ambient:.58,sun:.82}),medium:Object.freeze({cap:1.35,scale:1,min:.65,shadow:0,shadowHz:0,exposure:.76,ambient:.56,sun:.90}),high:Object.freeze({cap:1.75,scale:1,min:.8,shadow:1024,shadowHz:8,exposure:.79,ambient:.48,sun:1.02}),cinema:Object.freeze({cap:2,scale:1.15,min:.85,shadow:2048,shadowHz:12,exposure:.81,ambient:.50,sun:1.04})});
 function quality(name,touch=false){return Object.hasOwn(profiles,name)?name:touch?'low':'medium';}
 function pixelRatio(name,dpr){const p=profiles[quality(name)];return Math.max(p.min,Math.min(p.cap,(Number(dpr)||1)*p.scale));}
 function nextRatio(name,dpr,current,fps){const p=profiles[quality(name)],max=pixelRatio(name,dpr);return clamp(current+(fps<35?-.12:fps>56?.08:0),Math.min(p.min,max),max);}
@@ -89,10 +100,11 @@ function resolutionController(name,dpr,adaptive=false,frameCap=60){
  let ratio=max,slow=0,fast=0,changedAt=-Infinity;
  return {get ratio(){return ratio;},sample(fps,now,eligible=true){
   if(!adaptive||!eligible||!Number.isFinite(fps)){slow=fast=0;return ratio;}
-  slow=fps<27?slow+1:0;
+  const critical=fps<frameCap*.52;
+  slow=fps<frameCap*.80?slow+1:0;
   fast=fps>=frameCap*.94?fast+1:0;
-  if(now-changedAt<12000)return ratio;
-  const next=slow>=3?Math.max(min,ratio-.1):fast>=6?Math.min(max,ratio+.05):ratio;
+  if(now-changedAt<(slow?4000:16000))return ratio;
+  const next=slow>=2?Math.max(min,ratio-(critical?.16:.08)):fast>=7?Math.min(max,ratio+.05):ratio;
   if(Math.abs(next-ratio)>.001){ratio=+next.toFixed(3);changedAt=now;slow=fast=0;}
   return ratio;
  }};

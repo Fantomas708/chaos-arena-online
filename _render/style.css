@@ -227,3 +227,63 @@ body{background:linear-gradient(110deg,#061321d9 5%,#07132278 54%,#081622da 100%
   #live-board-rows .live-row { padding-block: 3px; }
   #live-board .live-board-head h2 { font-size: 16px; }
 }
+
+/* Arena 4 • campus */
+#home .join-panel {
+ background:linear-gradient(150deg,#10283bf5,#071624f5);
+ border:1px solid #b5efe56b;
+ border-radius:16px;
+ box-shadow:0 12px 40px #03152885,inset 0 1px #dcfff924;
+}
+#home #entry-title{
+ display:flex; align-items:center; justify-content:center; gap:.65em;
+ letter-spacing:.045em; text-shadow:0 2px 8px #0006;
+}
+#entry-title::before,#entry-title::after{
+ content:"";width:14%;height:2px;background:linear-gradient(90deg,transparent,#64e3d9);
+}
+#entry-title::after{transform:rotate(180deg)}
+#home #name{height:44px;border-radius:8px;background:#061423;border-color:#60849c}
+#home .entry-actions .primary,#lobby #start.primary{
+ background:linear-gradient(115deg,#edfffb,#a9f9ed);
+ color:#034f53;border-color:#7af6e2;border-radius:8px;letter-spacing:.025em;
+ box-shadow:0 3px 14px #0c82764a;
+}
+#home .entry-actions .primary:hover,#lobby #start.primary:hover{background:white}
+#lobby .panel{backdrop-filter:none}
+#lobby .lobby-head,#lobby .lobby-foot,#invite-panel{
+ background:linear-gradient(125deg,#10283dfc,#081726fa);border-color:#47708c;
+}
+#lobby .player-row{padding-block:6px;font-variant-numeric:tabular-nums}
+#lobby .lobby-next{padding-bottom:10px;border-bottom:1px solid #87c6da40}
+#lobby .check{cursor:pointer;min-height:40px;accent-color:#67edce}
+#lobby .check input{width:18px;height:18px}
+#game .hud,#game-map,#action-strip>div{box-shadow:0 2px 6px #00132655;font-variant-numeric:tabular-nums}
+#game #match-score{border-top-color:#71ecda!important}
+#floor-hud{pointer-events:auto;cursor:pointer}
+#game.compact :is(#game-hint,.map-key,.weapon-row small,#action-strip b){display:none}
+#game.compact:not(.touch-mode) #action-strip{bottom:12px;gap:4px}
+#game.compact:not(.touch-mode) #action-strip>div{min-width:54px;padding:4px 6px}
+#game.compact:not(.touch-mode) #game-map:not(.expanded){width:clamp(140px,13vw,210px)}
+#quiz{border-color:#598593;background:linear-gradient(135deg,#10273c,#091627)}
+#quiz-input button[aria-pressed=true]{background:#154a50;border-color:#6af3dc;color:white}
+@media(pointer:coarse){#quiz-input button{min-height:44px}}
+#lobby .player-row[data-state=ready] small{color:#89f7cb}
+#lobby .player-row[data-state=offline] small{color:#ffc29f}
+#lobby .local-player{background:#ffffff0f;border-radius:6px;font-weight:700}
+#lobby .player-row span{min-width:0}
+#lobby .player-row small{text-align:right}
+@media(max-width:650px){
+ #lobby{padding:12px;gap:10px}
+ #lobby .lobby-head,#lobby .lobby-foot{padding:12px}
+ #lobby .player-row{display:grid;gap:2px;font-size:13px}
+ #lobby .player-row small{text-align:left}
+ #lobby .teams [data-team]{padding:5px;font-size:12px}
+ #lobby .lobby-actions{gap:6px}
+ #lobby .lobby-actions button{padding-inline:8px;font-size:13px;min-height:44px}
+ #lobby #host-size{padding-inline:6px}
+}
+@media(min-width:360px) and (max-width:390px){
+ .entry-actions:has(#join-invite.hidden){grid-template-columns:minmax(0,1fr) auto}
+ #home #create{font-size:13px}
+}
